@@ -43,9 +43,17 @@ try {
     for (let i = 0; i < pages.length; i++) {
       await pages[i].goto(origin);
       await pages[i].getByRole('heading', { name: /الكل بيعرف الكلمة/ }).waitFor();
+      await pages[i].evaluate(async () => { await document.fonts.ready; });
+      assert.equal(await pages[i].evaluate(() => document.fonts.check('400 16px Tajawal', 'العائلة')), true);
+      assert.ok((await pages[i].locator('body').evaluate(el => getComputedStyle(el).fontFamily)).includes('Tajawal'));
       await noOverflow(pages[i], 'home-' + i);
     }
     await pages[0].screenshot({ path: join(output, '01-home-mobile.png'), fullPage: true });
+    assert.equal(await pages[0].locator('[data-avatar]').count(), 24);
+    await pages[0].getByRole('button', { name: /شخصيات أخرى/ }).click();
+    await pages[0].getByRole('button', { name: 'الجد بالشعر الفضي', exact: true }).waitFor();
+    await pages[0].screenshot({ path: join(output, '01b-original-portraits.png'), fullPage: true });
+    await pages[0].getByRole('button', { name: /العائلة/ }).click();
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await desktop.goto(origin);
     await desktop.getByRole('heading', { name: /الكل بيعرف الكلمة/ }).waitFor();
@@ -64,7 +72,7 @@ try {
     for (let i = 1; i < pages.length; i++) {
       await pages[i].goto(origin + '/?room=' + roomCode);
       await pages[i].getByLabel('شو اسمك؟').fill(names[i]);
-      await pages[i].getByRole('button', { name: i === 1 ? 'قط' : 'دب', exact: true }).click();
+      await pages[i].getByRole('button', { name: i === 1 ? 'الجدة بالنظارة' : 'الجد', exact: true }).click();
       await pages[i].getByRole('button', { name: 'انضم للغرفة', exact: true }).click();
       await pages[i].getByRole('heading', { name: /غرفة الانتظار/ }).waitFor();
     }

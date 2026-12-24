@@ -2,7 +2,8 @@ import { randomInt, randomUUID, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const WORDS = JSON.parse(readFileSync(new URL('./data/words.json', import.meta.url)));
-export const AVATARS = ['fox', 'cat', 'bear', 'rabbit', 'panda', 'frog', 'owl', 'tiger', 'koala', 'penguin', 'lion', 'wolf'];
+export const AVATARS = [...Array.from({ length: 12 }, (_, i) => `family-${i}`), ...Array.from({ length: 12 }, (_, i) => `extra-${i}`)];
+const LEGACY_AVATARS = Object.fromEntries(['fox', 'cat', 'bear', 'rabbit', 'panda', 'frog', 'owl', 'tiger', 'koala', 'penguin', 'lion', 'wolf'].map((id, i) => [id, `family-${i}`]));
 const ACTIVE = ['reveal', 'clues', 'discussion', 'vote'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export class GameError extends Error {
@@ -13,8 +14,9 @@ function profile(input) {
   insist(typeof input.name === 'string', 'اكتب اسمك أولاً.');
   const name = input.name.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
   insist(name.length >= 1 && name.length <= 24, 'استخدم اسماً بين حرف و24 حرفاً.');
-  insist(AVATARS.includes(input.avatar), 'اختر إحدى الشخصيات.');
-  return { name, avatar: input.avatar };
+  const avatar = LEGACY_AVATARS[input.avatar] || input.avatar;
+  insist(AVATARS.includes(avatar), 'اختر إحدى الشخصيات.');
+  return { name, avatar };
 }
 function player(input, now) {
   return { ...profile(input), id: randomUUID(), token: randomBytes(32).toString('hex'), lastSeen: now };
@@ -25,7 +27,10 @@ function shuffle(items) {
   return list;
 }
 export class Game {
-  constructor(rooms = new Map(), now = () => Date.now()) { this.rooms = rooms; this.now = now; }
+  constructor(rooms = new Map(), now = () => Date.now()) {
+    this.rooms = rooms; this.now = now;
+    for (const room of rooms.values()) for (const p of room.players) p.avatar = LEGACY_AVATARS[p.avatar] || p.avatar;
+  }
   prune() { for (const [code, room] of this.rooms) if (this.now() - room.updatedAt > 86400000) this.rooms.delete(code); }
   create(input) {
     this.prune();

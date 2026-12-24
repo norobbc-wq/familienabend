@@ -1,25 +1,134 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const animals = {
-  fox: ['ثعلب', '#f4d8bf', '#da824d', '#fff0d9'], cat: ['قط', '#e3dcf2', '#a28ac8', '#eee7fa'],
-  bear: ['دب', '#e8d9bf', '#997750', '#ead6b4'], rabbit: ['أرنب', '#f4dce4', '#d2a3b1', '#fff0f3'],
-  panda: ['باندا', '#d7e5d7', '#faf7e9', '#fffdf0'], frog: ['ضفدع', '#dce9b9', '#92b951', '#c8dc86'],
-  owl: ['بومة', '#e5d6ef', '#9c78af', '#ead9eb'], tiger: ['نمر', '#f7ddb3', '#e7aa4f', '#fff0cf'],
-  koala: ['كوالا', '#d7e2e8', '#93a9b5', '#d7e2e8'], penguin: ['بطريق', '#d3e6e5', '#526d73', '#fbf7e6'],
-  lion: ['أسد', '#f0d7b6', '#d49b4e', '#f4cf7e'], wolf: ['ذئب', '#dce0ef', '#8692b2', '#dbe0ef'],
+const characters = {
+  "family-0": {
+    "label": "الجد",
+    "sheet": "family",
+    "tile": 0
+  },
+  "family-1": {
+    "label": "الجدة بالنظارة",
+    "sheet": "family",
+    "tile": 1
+  },
+  "family-2": {
+    "label": "الشاب باللحية",
+    "sheet": "family",
+    "tile": 2
+  },
+  "family-3": {
+    "label": "الشاب بالقميص الأبيض",
+    "sheet": "family",
+    "tile": 3
+  },
+  "family-4": {
+    "label": "السيدة بالحجاب البرتقالي",
+    "sheet": "family",
+    "tile": 4
+  },
+  "family-5": {
+    "label": "السيدة بالحجاب الأبيض",
+    "sheet": "family",
+    "tile": 5
+  },
+  "family-6": {
+    "label": "الشاب بالكنزة الحمراء",
+    "sheet": "family",
+    "tile": 6
+  },
+  "family-7": {
+    "label": "الشاب بالقميص الأزرق",
+    "sheet": "family",
+    "tile": 7
+  },
+  "family-8": {
+    "label": "الفتاة ذات الشعر المجعد",
+    "sheet": "family",
+    "tile": 8
+  },
+  "family-9": {
+    "label": "الصبي بالقميص الأخضر",
+    "sheet": "family",
+    "tile": 9
+  },
+  "family-10": {
+    "label": "الطفلة باللون الأصفر",
+    "sheet": "family",
+    "tile": 10
+  },
+  "family-11": {
+    "label": "الطفل الصغير",
+    "sheet": "family",
+    "tile": 11
+  },
+  "extra-0": {
+    "label": "الشابة باللون المرجاني",
+    "sheet": "game",
+    "tile": 6
+  },
+  "extra-1": {
+    "label": "الصبي بالقبعة الزرقاء",
+    "sheet": "game",
+    "tile": 7
+  },
+  "extra-2": {
+    "label": "الفتاة بالربطة الحمراء",
+    "sheet": "game",
+    "tile": 8
+  },
+  "extra-3": {
+    "label": "الصبي بالشعر الأسود",
+    "sheet": "portrait",
+    "tile": 0
+  },
+  "extra-4": {
+    "label": "الفتاة باللون البنفسجي",
+    "sheet": "portrait",
+    "tile": 1
+  },
+  "extra-5": {
+    "label": "الصبي الأشقر",
+    "sheet": "portrait",
+    "tile": 2
+  },
+  "extra-6": {
+    "label": "الفتاة بالنظارة",
+    "sheet": "portrait",
+    "tile": 3
+  },
+  "extra-7": {
+    "label": "الشاب باللون الأزرق",
+    "sheet": "portrait",
+    "tile": 4
+  },
+  "extra-8": {
+    "label": "الشابة باللون الأصفر",
+    "sheet": "portrait",
+    "tile": 5
+  },
+  "extra-9": {
+    "label": "الرجل بالنظارة",
+    "sheet": "portrait",
+    "tile": 6
+  },
+  "extra-10": {
+    "label": "الجدة بالحجاب البنفسجي",
+    "sheet": "portrait",
+    "tile": 7
+  },
+  "extra-11": {
+    "label": "الجد بالشعر الفضي",
+    "sheet": "portrait",
+    "tile": 8
+  }
 };
+const legacyAvatars = {"fox":"family-0","cat":"family-1","bear":"family-2","rabbit":"family-3","panda":"family-4","frog":"family-5","owl":"family-6","tiger":"family-7","koala":"family-8","penguin":"family-9","lion":"family-10","wolf":"family-11"};
 function avatar(id, extra = '') {
-  const [name, bg, fur, muzzle] = animals[id] || animals.fox;
-  const pointy = ['fox', 'cat', 'owl', 'tiger', 'wolf'].includes(id);
-  const ears = id === 'rabbit' ? `<ellipse cx="27" cy="21" rx="8" ry="19" fill="${fur}"/><ellipse cx="53" cy="21" rx="8" ry="19" fill="${fur}"/><path d="M27 8v22M53 8v22" stroke="#edc8ce" stroke-width="5" stroke-linecap="round"/>`
-    : pointy ? `<path d="M15 39 13 12 35 29M45 29 67 12 65 39" fill="${fur}"/><path d="m18 21 3 17 10-9m18 0 10 9 3-17" fill="${muzzle}"/>`
-      : id === 'frog' ? `<circle cx="23" cy="27" r="13" fill="${fur}"/><circle cx="57" cy="27" r="13" fill="${fur}"/>`
-        : `<circle cx="18" cy="28" r="${id === 'koala' ? 15 : 12}" fill="${id === 'panda' ? '#3d4441' : fur}"/><circle cx="62" cy="28" r="${id === 'koala' ? 15 : 12}" fill="${id === 'panda' ? '#3d4441' : fur}"/><circle cx="18" cy="28" r="6" fill="${muzzle}"/><circle cx="62" cy="28" r="6" fill="${muzzle}"/>`;
-  const patches = id === 'panda' ? '<ellipse cx="27" cy="43" rx="10" ry="12" fill="#3d4441" transform="rotate(15 27 43)"/><ellipse cx="53" cy="43" rx="10" ry="12" fill="#3d4441" transform="rotate(-15 53 43)"/>' : id === 'owl' ? `<circle cx="27" cy="42" r="13" fill="${muzzle}"/><circle cx="53" cy="42" r="13" fill="${muzzle}"/>` : '';
-  const stripes = id === 'tiger' ? '<path d="m34 24 6 10 6-10M14 41l12 5-12 3m52-8-12 5 12 3" fill="#5b4938"/>' : '';
-  return `<span class="avatar ${extra}" role="img" aria-label="${name}"><svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="22" fill="${bg}"/>${id === 'lion' ? '<circle cx="40" cy="43" r="33" fill="#b67a46"/>' : ''}${ears}<ellipse cx="40" cy="45" rx="29" ry="27" fill="${fur}"/><ellipse cx="40" cy="57" rx="20" ry="14" fill="${muzzle}"/>${patches}${stripes}<circle cx="27" cy="43" r="3" fill="${id === 'panda' ? '#fff' : '#303b35'}"/><circle cx="53" cy="43" r="3" fill="${id === 'panda' ? '#fff' : '#303b35'}"/>${id === 'frog' ? '<path d="M28 54q12 11 24 0" fill="none" stroke="#3e5e30" stroke-width="2.5" stroke-linecap="round"/>' : `<path d="m35 53 5 5 5-5z" fill="${id === 'penguin' || id === 'owl' ? '#e5a84e' : '#3d4441'}"/><path d="M40 58v4m-6 0q6 5 12 0" fill="none" stroke="#3d4441" stroke-width="1.7" stroke-linecap="round"/>`}<circle cx="19" cy="53" r="4" fill="#e4a397" opacity=".55"/><circle cx="61" cy="53" r="4" fill="#e4a397" opacity=".55"/></svg></span>`;
+  const character = characters[legacyAvatars[id] || id] || characters['family-2'];
+  return `<span class="avatar sprite sprite-${character.sheet} sprite-${character.sheet}-${character.tile} ${extra}" role="img" aria-label="${esc(character.label)}"></span>`;
 }
+function imposterArt() { return '<span class="avatar sprite sprite-game sprite-game-0" aria-hidden="true"></span>'; }
 const paths = {
   arrow: '<path d="M19 12H5m6-6-6 6 6 6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -28,8 +137,9 @@ const paths = {
 function icon(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.arrow}</svg>`; }
 function readStorage(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } }
 function putStorage(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* The current session still works in memory. */ } }
-let profile = readStorage('imposter:profile', { name: '', avatar: 'fox' });
-if (!animals[profile.avatar]) profile.avatar = 'fox';
+let profile = readStorage('imposter:profile', { name: '', avatar: 'family-2' });
+profile.avatar = legacyAvatars[profile.avatar] || profile.avatar;
+if (!characters[profile.avatar]) profile.avatar = 'family-2';
 let session = readStorage('imposter:session', null);
 if (!session || !/^[A-Z2-9]{6}$/.test(session.code) || !/^[a-f0-9]{64}$/.test(session.token)) session = null;
 const inviteCode = new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6) || '';
@@ -50,13 +160,22 @@ async function request(path, data, authenticated = true) {
   if (value.serverNow) serverOffset = value.serverNow - Date.now();
   return value;
 }
+function characterPicker() {
+  const selectedSet = profile.avatar.startsWith('extra-') ? 'extra' : 'family';
+  return `<div class="field" id="avatar-label">اختار شخصيتك<span class="field-note" id="selected-character">${esc(characters[profile.avatar].label)}</span></div><div class="character-switch" role="group" aria-label="مجموعة الشخصيات"><button type="button" data-character-set="family" aria-controls="picker-family" aria-pressed="${selectedSet === 'family'}">العائلة <span>١٢</span></button><button type="button" data-character-set="extra" aria-controls="picker-extra" aria-pressed="${selectedSet === 'extra'}">شخصيات أخرى <span>١٢</span></button></div>${['family','extra'].map(set => `<div id="picker-${set}" class="avatar-grid" role="group" aria-labelledby="avatar-label" ${selectedSet === set ? '' : 'hidden'}>${Object.keys(characters).filter(id => id.startsWith(set + '-')).map(id => `<button type="button" class="avatar-choice" data-avatar="${id}" aria-label="${esc(characters[id].label)}" aria-pressed="${profile.avatar === id}">${avatar(id)}</button>`).join('')}</div>`).join('')}`;
+}
 function home() {
   state = null; secret = null; showPrivate = false; latestSignature = ''; hasSeenRole = false;
-  $('app').innerHTML = `<div class="home-grid"><section class="intro"><div class="eyebrow"><span class="star">✳</span>لعبة واحدة. شكوك كثيرة.</div><h1>الكل بيعرف الكلمة.<span>إلا واحد.</span></h1><p>افتحوا غرفة، اختاروا شخصياتكم، واكتشفوا مين عم يمثّل عليكم. كل واحد من جواله!</p><div class="how"><span><b>١</b> ادخل الغرفة</span><span><b>٢</b> خبّي سرّك</span><span><b>٣</b> اكشف المحتال</span></div><div class="cast" aria-hidden="true"><div class="cast-card">${avatar('fox')}بعرف الكلمة!</div><div class="cast-card"><span class="question">؟</span>${avatar('owl')}أكيد بعرفها…</div><div class="cast-card">${avatar('bear')}مو مصدّقك.</div><span class="scribble">↑ واحد منهم عم يمثّل</span></div></section><section class="entry panel"><div class="entry-heading"><h2>يلا نلعب<span class="brand-dot">.</span></h2><span class="pill">٣–١٢ لاعباً</span></div><form id="entry-form"><label class="field" for="player-name">شو اسمك؟</label><input id="player-name" name="name" autocomplete="nickname" maxlength="24" placeholder="الاسم اللي بيعرفوك فيه" value="${esc(profile.name)}" required dir="auto"><div class="field" id="avatar-label">اختار شخصيتك<span class="field-note">مين رح تكون اليوم؟</span></div><div class="avatar-grid" role="group" aria-labelledby="avatar-label">${Object.keys(animals).map(id => `<button type="button" class="avatar-choice" data-avatar="${id}" aria-label="${animals[id][0]}" aria-pressed="${profile.avatar === id}">${avatar(id)}</button>`).join('')}</div><button id="create-room" class="primary full" type="submit" data-mode="create">إنشاء غرفة جديدة ${icon('arrow')}</button><div class="divider">معك رمز غرفة؟</div><label class="visually-hidden" for="room-code">رمز الغرفة</label><div class="join-row"><input id="room-code" class="code-input" name="code" maxlength="6" placeholder="ABC123" value="${esc(inviteCode)}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="join-room" type="submit" class="secondary" data-mode="join">انضم للغرفة</button></div><p id="entry-error" class="form-error" role="alert">${esc(errorText)}</p></form><p class="entry-note">بدون حساب، بدون تحميل. بس أصحابك واللعبة.</p></section></div>`;
+  $('app').innerHTML = `<div class="home-grid"><section class="intro"><div class="eyebrow"><span class="star">✳</span>لعبة واحدة. شكوك كثيرة.</div><h1>الكل بيعرف الكلمة.<span>إلا واحد.</span></h1><p>افتحوا غرفة، اختاروا شخصياتكم، واكتشفوا مين عم يمثّل عليكم. كل واحد من جواله!</p><div class="how"><span><b>١</b> ادخل الغرفة</span><span><b>٢</b> خبّي سرّك</span><span><b>٣</b> اكشف المحتال</span></div><div class="cast" aria-hidden="true"><div class="cast-card">${avatar('family-6')}بعرف الكلمة!</div><div class="cast-card"><span class="question">؟</span>${imposterArt()}أكيد بعرفها…</div><div class="cast-card">${avatar('family-8')}مو مصدّقك.</div><span class="scribble">↑ واحد منهم عم يمثّل</span></div></section><section class="entry panel"><div class="entry-heading"><h2>يلا نلعب<span class="brand-dot">.</span></h2><span class="pill">٣–١٢ لاعباً</span></div><form id="entry-form"><label class="field" for="player-name">شو اسمك؟</label><input id="player-name" name="name" autocomplete="nickname" maxlength="24" placeholder="الاسم اللي بيعرفوك فيه" value="${esc(profile.name)}" required dir="auto">${characterPicker()}<button id="create-room" class="primary full" type="submit" data-mode="create">إنشاء غرفة جديدة ${icon('arrow')}</button><div class="divider">معك رمز غرفة؟</div><label class="visually-hidden" for="room-code">رمز الغرفة</label><div class="join-row"><input id="room-code" class="code-input" name="code" maxlength="6" placeholder="ABC123" value="${esc(inviteCode)}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="join-room" type="submit" class="secondary" data-mode="join">انضم للغرفة</button></div><p id="entry-error" class="form-error" role="alert">${esc(errorText)}</p></form><p class="entry-note">بدون حساب، بدون تحميل. بس أصحابك واللعبة.</p></section></div>`;
   $('player-name').addEventListener('input', e => { profile.name = e.target.value; });
   document.querySelectorAll('[data-avatar]').forEach(button => button.addEventListener('click', () => {
     profile.avatar = button.dataset.avatar;
+    $('selected-character').textContent = characters[profile.avatar].label;
     document.querySelectorAll('[data-avatar]').forEach(b => b.setAttribute('aria-pressed', b === button));
+  }));
+  document.querySelectorAll('[data-character-set]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-character-set]').forEach(b => b.setAttribute('aria-pressed', b === button));
+    for (const set of ['family', 'extra']) $('picker-' + set).hidden = button.dataset.characterSet !== set;
   }));
   $('room-code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); });
   $('entry-form').addEventListener('submit', async e => {

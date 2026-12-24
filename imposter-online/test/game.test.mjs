@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, GameError } from '../game.mjs';
+import { Game, GameError, AVATARS } from '../game.mjs';
 
 function setup() {
   let now = 100000;
@@ -22,6 +22,18 @@ function reachVote(s) {
   }
   s.action(0, 'open-vote');
 }
+test('all 24 original portraits are available and legacy choices keep working without duplicate portraits', () => {
+  assert.equal(AVATARS.length, 24);
+  const s = setup();
+  assert.equal(s.room.players[0].avatar, 'family-0');
+  assert.throws(() => s.game.join(s.room.code, { name: 'جديد', avatar: 'family-0' }), GameError);
+  s.game.join(s.room.code, { name: 'شخصية أخرى', avatar: 'extra-11' });
+  assert.equal(s.room.players.at(-1).avatar, 'extra-11');
+  const saved = JSON.parse(JSON.stringify([...s.game.rooms]));
+  saved[0][1].players[0].avatar = 'fox';
+  const restored = new Game(new Map(saved));
+  assert.equal(restored.rooms.get(s.room.code).players[0].avatar, 'family-0');
+});
 test('all clients see only their own secret; public state never contains roles, tokens or word', () => {
   const s = setup(); s.action(0, 'start');
   const roles = s.players.map((_, i) => s.action(i, 'role'));

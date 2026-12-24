@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFileSync, mkdirSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +25,13 @@ const publicFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/favicon.svg', ['favicon.svg', 'image/svg+xml']],
+  ...['family-art.svg', 'avatar-art.svg', 'game-art.svg'].map(name => [`/assets/${name}`, [`assets/${name}`, 'image/svg+xml']]),
+  ...['Regular', 'Medium', 'Bold', 'ExtraBold'].map(weight => [`/fonts/Tajawal-${weight}.ttf`, [`fonts/Tajawal-${weight}.ttf`, 'font/ttf']]),
 ]);
-const assets = new Map([...publicFiles].map(([url, [name, type]]) => [url, { body: readFileSync(resolve(root, 'public', name)), type }]));
+const assets = new Map([...publicFiles].map(([url, [name, type]]) => {
+  const body = readFileSync(resolve(root, 'public', name));
+  return [url, { body, type, etag: `"${createHash('sha256').update(body).digest('hex')}"` }];
+}));
 const limits = new Map();
 function rateLimit(req, kind, max) {
   // Enable only when the app port is private and a trusted proxy overwrites X-Forwarded-For.
@@ -57,7 +63,10 @@ export const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/healthz') return json(res, 200, { ok: true });
     if (req.method === 'GET' && assets.has(url.pathname)) {
-      const { body, type } = assets.get(url.pathname);
+      const { body, type, etag } = assets.get(url.pathname);
+      res.setHeader('ETag', etag);
+      if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/fonts/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
       res.writeHead(200, { 'Content-Type': type }); return res.end(body);
     }
     if (!url.pathname.startsWith('/api/')) return json(res, 404, { error: 'الصفحة غير موجودة.' });
