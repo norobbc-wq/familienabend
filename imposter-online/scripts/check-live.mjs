@@ -38,7 +38,7 @@ try {
   const ready = await Promise.all(sessions.map((_, i) => action(i, 'ready')));
   for (const r of ready) assert.equal(r.status, 200, JSON.stringify(r.value));
   const voting = (await call(roomPath, undefined, sessions[0].token)).value;
-  assert.equal(voting.phase, 'vote'); assert.equal(voting.word, undefined); assert.equal(voting.clues, undefined);
+  assert.equal(voting.phase, 'vote'); assert.equal(voting.word, undefined); assert.deepEqual(voting.clues, []);
   const first = (imposter + 1) % 3;
   assert.equal((await action(first, 'vote', { target: ids[imposter] })).status, 200);
   assert.equal((await action(first, 'vote', { target: ids[imposter] })).status, 409);

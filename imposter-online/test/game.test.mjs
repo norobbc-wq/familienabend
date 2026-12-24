@@ -66,7 +66,7 @@ test('readiness opens voting directly; votes stay private and the next round sta
   s.action(1, 'ready'); assert.equal(s.room.phase, 'reveal');
   s.action(2, 'ready'); assert.equal(s.room.phase, 'vote');
   assert.throws(() => s.action(0, 'clue', { text: 'unused' }), GameError);
-  assert.equal(s.game.snapshot(s.room, s.room.players[0]).clues, undefined);
+  assert.deepEqual(s.game.snapshot(s.room, s.room.players[0]).clues, []);
   const imposter = s.room.players.find(p => p.id === s.room.imposterId);
   const others = s.room.players.filter(p => p.id !== imposter.id);
   const first = s.room.players.indexOf(others[0]);

@@ -176,6 +176,8 @@ export class Game {
       players: room.players.map(x => ({ id: x.id, name: x.name, avatar: x.avatar, online: this.now() - x.lastSeen < 20000 })),
       me: { id: p.id, ready: room.ready?.includes(p.id) ?? false, vote: room.votes?.[p.id] ?? null },
       readyCount: room.ready?.length ?? 0, voteCount: Object.keys(room.votes ?? {}).length,
+      // Empty legacy fields keep already-open older clients usable during the update.
+      clues: [], currentPlayerId: null,
       deadline: room.deadline ?? null, serverNow: this.now(), notice: room.notice,
     };
     if (room.phase === 'results') state.result = { ...room.outcome, word: room.word, imposterId: room.imposterId };
