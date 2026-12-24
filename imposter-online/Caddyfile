@@ -1,0 +1,8 @@
+{
+  email {$ACME_EMAIL}
+}
+{$GAME_DOMAIN} {
+  encode zstd gzip
+  reverse_proxy game:3000
+  header Strict-Transport-Security "max-age=31536000"
+}
