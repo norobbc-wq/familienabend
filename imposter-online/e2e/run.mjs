@@ -12,7 +12,7 @@ const output = join(root, 'artifacts', 'browser');
 await mkdir(output, { recursive: true });
 const storage = await mkdtemp(join(tmpdir(), 'imposter-browser-'));
 const failures = [], consoleErrors = [], reports = [];
-const child = spawn(process.execPath, ['server.mjs'], {
+const child = process.env.GAME_BASE_URL ? null : spawn(process.execPath, ['server.mjs'], {
   cwd: root, env: { ...process.env, HOST: '127.0.0.1', PORT: '0', DATA_DIR: storage }, stdio: ['ignore', 'pipe', 'pipe'],
 });
 let browser;
@@ -21,7 +21,7 @@ async function check(label, run) {
   catch (error) { reports.push({ label, status: 'failed', error: error.stack }); failures.push(error); console.error('FAIL', label, error); throw error; }
 }
 try {
-  const origin = await new Promise((resolve, reject) => {
+  const origin = process.env.GAME_BASE_URL || await new Promise((resolve, reject) => {
     let output = '';
     const timer = setTimeout(() => reject(new Error('Server startup timed out')), 20000);
     child.stdout.on('data', chunk => { output += chunk; const port = output.match(/listening on port (\d+)/)?.[1]; if (port) { clearTimeout(timer); resolve('http://127.0.0.1:' + port); } });
@@ -142,6 +142,11 @@ try {
     await pages[0].getByRole('button', { name: /إلغاء الجولة والعودة للانتظار/ }).click();
     await pages[0].getByRole('button', { name: 'تأكيد', exact: true }).click();
     for (const p of pages) await p.getByRole('heading', { name: /غرفة الانتظار/ }).waitFor();
+    for (const p of pages) {
+      await p.getByRole('button', { name: /مغادرة/ }).click();
+      await p.getByRole('button', { name: 'تأكيد', exact: true }).click();
+      await p.getByRole('heading', { name: /الكل بيعرف الكلمة/ }).waitFor();
+    }
   });
   await check('Frontend runs without JavaScript runtime errors', async () => assert.deepEqual(consoleErrors, []));
 } catch (error) {
@@ -153,7 +158,7 @@ try {
 } finally {
   await writeFile(join(output, 'report.json'), JSON.stringify({ reports, consoleErrors, errors: failures.map(e => e.stack) }, null, 2));
   if (browser) await browser.close();
-  if (child.exitCode === null) { const stopped = once(child, 'exit'); child.kill(); await stopped; }
+  if (child && child.exitCode === null) { const stopped = once(child, 'exit'); child.kill(); await stopped; }
   await rm(storage, { recursive: true, force: true });
 }
 if (failures.length) process.exitCode = 1;
