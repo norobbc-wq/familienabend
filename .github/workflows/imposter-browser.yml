@@ -34,3 +34,32 @@ jobs:
           name: imposter-browser-evidence
           path: imposter-online/artifacts/browser/
           retention-days: 7
+  live-browser:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GAME_BASE_URL: https://min-elmohtal.vercel.app
+    defaults:
+      run:
+        working-directory: imposter-online
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verify the deployed room API
+        run: node scripts/check-live.mjs
+      - name: Install browser test dependencies
+        run: npm install --prefix e2e --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Install Chromium
+        run: ./e2e/node_modules/.bin/playwright install --with-deps chromium
+      - name: Play a complete round on the public URL
+        run: node e2e/run.mjs
+      - name: Save public deployment screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imposter-live-browser-evidence
+          path: imposter-online/artifacts/browser/
+          retention-days: 7
