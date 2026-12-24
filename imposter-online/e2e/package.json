@@ -1,0 +1,6 @@
+{
+  "name": "imposter-browser-checks",
+  "private": true,
+  "type": "module",
+  "devDependencies": { "playwright": "1.66.1" }
+}

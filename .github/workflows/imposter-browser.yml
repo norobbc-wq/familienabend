@@ -1,0 +1,36 @@
+name: Imposter browser checks
+on:
+  push:
+    branches: [codex/imposter-online-rooms]
+    paths: ['imposter-online/**', '.github/workflows/imposter-browser.yml']
+  pull_request:
+    paths: ['imposter-online/**', '.github/workflows/imposter-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: imposter-online
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test server behavior
+        run: node --test
+      - name: Install browser test dependencies
+        run: npm install --prefix e2e --ignore-scripts --no-audit --no-fund --package-lock=false
+      - name: Install Chromium
+        run: ./e2e/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test phone flows and capture screenshots
+        run: node e2e/run.mjs
+      - name: Save browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imposter-browser-evidence
+          path: imposter-online/artifacts/browser/
+          retention-days: 7
