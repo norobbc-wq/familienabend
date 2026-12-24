@@ -144,7 +144,7 @@ let session = readStorage('imposter:session', null);
 if (!session || !/^[A-Z2-9]{6}$/.test(session.code) || !/^[a-f0-9]{64}$/.test(session.token)) session = null;
 const inviteCode = new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6) || '';
 if (inviteCode && session?.code !== inviteCode) session = null;
-let state = null, secret = null, errorText = '', busy = false, voteTarget = null, clueDraft = '', latestSignature = '', timer, pollTimer, failureCount = 0, requestGeneration = 0;
+let state = null, secret = null, errorText = '', busy = false, voteTarget = null, latestSignature = '', timer, pollTimer, failureCount = 0, requestGeneration = 0;
 let showPrivate = false, hasSeenRole = false, serverOffset = 0;
 function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true; }, 3500); }
 function setStatus(message) { $('status').textContent = message; $('status').hidden = !message; $('connection').textContent = message ? 'جارٍ إعادة الاتصال' : session ? 'متصل بالغرفة' : 'كل واحد من جواله'; }
@@ -210,7 +210,7 @@ async function poll() {
     const next = await request(`/api/rooms/${session.code}`);
     if (generation !== requestGeneration || !session) return;
     failureCount = 0; setStatus('');
-    if (state && (state.round !== next.round || state.phase !== next.phase)) { secret = null; showPrivate = false; if (state.round !== next.round) { hasSeenRole = false; voteTarget = null; clueDraft = ''; } }
+    if (state && (state.round !== next.round || state.phase !== next.phase)) { secret = null; showPrivate = false; if (state.round !== next.round) { hasSeenRole = false; voteTarget = null; } }
     state = next;
     const signature = JSON.stringify({ ...next, serverNow: 0 });
     if (signature !== latestSignature) { latestSignature = signature; renderRoom(); }
@@ -225,9 +225,9 @@ async function poll() {
 function currentPlayer(id) { return state.players.find(x => x.id === id); }
 function name(id) { return esc(currentPlayer(id)?.name || 'لاعب غادر'); }
 function isHost() { return state.hostId === state.me.id; }
-function phaseLabel() { return ({ lobby: 'غرفة الانتظار', reveal: 'الأدوار السرية', clues: 'جولة التلميحات', discussion: 'وقت النقاش', vote: 'التصويت', results: 'انكشفت الحقيقة' })[state.phase]; }
+function phaseLabel() { return ({ lobby: 'غرفة الانتظار', reveal: 'الأدوار السرية', vote: 'التصويت', results: 'انكشفت الحقيقة' })[state.phase]; }
 function invitePanel() { return `<section class="panel invite"><h2 class="side-title">لمّ الشلّة</h2><p>ابعث الرابط أو شارك رمز الغرفة</p><strong class="room-code" aria-label="رمز الغرفة">${state.code}</strong><button class="secondary full" id="copy-link">${icon('copy')} نسخ رابط الدعوة</button></section>`; }
-function rulesPanel() { return '<section class="panel rules-panel"><h2 class="side-title">كيف بنلعب؟</h2><ol class="rules"><li>الكل بياخد نفس الكلمة، إلا المحتال.</li><li>كل واحد بيكتب تلميح بدوره. لا تقول الكلمة نفسها!</li><li>ناقشوا التلميحات، وبعدين صوّتوا.</li><li>إذا كشفتوا المحتال بتفوزوا. إذا اتعادلت الأصوات أو اتّهمتوا غيره، بيفوز هو.</li></ol><details class="space-top"><summary>إذا انقطع اتصال لاعب؟</summary><p>بيقدر يرجع من نفس المتصفح. صاحب الغرفة بيقدر يتجاوز الدور بعد ٤٥ ثانية، أو ينهي التصويت بعد دقيقة. إذا انقطع صاحب الغرفة، بتنتقل الإدارة للاعب متصل بعد ٩٠ ثانية.</p></details></section>'; }
+function rulesPanel() { return '<section class="panel rules-panel"><h2 class="side-title">كيف بنلعب؟</h2><ol class="rules"><li>شوف كلمتك أو دورك لحالك، وخبّي الشاشة.</li><li>اضغط «أنا جاهز». لما يجهز الكل، بيفتح التصويت.</li><li>احكوا مع بعض وصوّتوا على مين المحتال.</li><li>بتظهر النتيجة، وبعد ٨ ثوانٍ بتبدأ جولة جديدة تلقائياً.</li><li>إذا كشفتوا المحتال بتفوزوا. إذا اتعادلت الأصوات أو اتّهمتوا غيره، بيفوز هو.</li></ol><details class="space-top"><summary>إذا انقطع اتصال لاعب؟</summary><p>بيقدر يرجع من نفس المتصفح. صاحب الغرفة بيقدر ينهي التصويت بعد دقيقة، أو يرجع للانتظار. الجولة الجديدة بتنتظر اتصال الجميع. إذا انقطع صاحب الغرفة، بتنتقل الإدارة للاعب متصل بعد ٩٠ ثانية.</p></details></section>'; }
 function rosterPanel() {
   return `<section class="panel roster compact"><h2 class="side-title">الشلّة <span class="count">${state.players.length}</span></h2><div class="roster-list">${state.players.map(p => `<div class="side-player">${avatar(p.avatar)}<span>${esc(p.name)}${p.id === state.me.id ? ' <small>(أنت)</small>' : ''}</span><small class="${p.online ? 'ready' : ''}">${p.id === state.hostId ? 'صاحب الغرفة' : p.online ? 'متصل' : 'غير متصل'}</small></div>`).join('')}</div></section>`;
 }
@@ -237,50 +237,38 @@ function lobby() {
 function secretBox() {
   if (!showPrivate || !secret) return `<div class="secret-box"><span class="secret-symbol" aria-hidden="true">؟</span><h3>سرّك بينك وبين جوالك</h3><p class="muted">تأكد إن ما حدا عم يطلّع على شاشتك.</p><button class="primary" id="reveal-role">${icon('eye')} اكشف دوري</button></div>`;
   const imposter = secret.role === 'imposter';
-  return `<div class="secret-box ${imposter ? 'imposter' : ''}"><span class="eyebrow">${imposter ? 'خلّيك طبيعي…' : 'أنت من أصحاب الكلمة'}</span>${imposter ? '<span class="word-ar">أنت المحتال!</span><p>ما بتعرف الكلمة. اسمع التلميحات، ساير الجو، وحاول ما تنكشف.</p>' : `<span class="word-ar">${esc(secret.word[1])}</span><span class="word-de" lang="de" dir="ltr">${esc(secret.word[0])}</span><p>لمّح للكلمة بدون ما تقولها. وفي واحد بينكم ما بيعرفها!</p>`}<button class="outline" id="hide-role">إخفاء دوري ${icon('check')}</button></div>`;
-}
-function cluesList() {
-  return state.clues.length ? `<div class="clue-list">${state.clues.map(clue => `<div class="clue-row">${avatar(currentPlayer(clue.playerId)?.avatar)}<div class="clue-content"><strong dir="auto">${name(clue.playerId)}</strong><p dir="auto">${esc(clue.text)}</p></div></div>`).join('')}</div>` : '';
+  return `<div class="secret-box ${imposter ? 'imposter' : ''}"><span class="eyebrow">${imposter ? 'خلّيك طبيعي…' : 'أنت من أصحاب الكلمة'}</span>${imposter ? '<span class="word-ar">أنت المحتال!</span><p>ما بتعرف الكلمة. احكي مع البقية، ساير الجو، وحاول ما تنكشف.</p>' : `<span class="word-ar">${esc(secret.word[1])}</span><span class="word-de" lang="de" dir="ltr">${esc(secret.word[0])}</span><p>تذكّر الكلمة وخبّي الشاشة. في واحد بينكم ما بيعرفها!</p>`}<button class="outline" id="hide-role">إخفاء دوري ${icon('check')}</button></div>`;
 }
 function revealStage() {
-  return `<div class="stage"><h2>كل واحد إله سرّ.</h2><p>شوف دورك لحالك، خبّيه، وبعدين استعد للجولة.</p>${secretBox()}${state.me.ready ? '<p class="progress-note">✓ أنت جاهز. ناطرين الباقيين…</p>' : `<button class="secondary full" id="ready" ${hasSeenRole && !showPrivate ? '' : 'disabled'}>خبّيت دوري، أنا جاهز ${icon('check')}</button>`}<p class="progress-note"><strong>${state.readyCount}</strong> من ${state.players.length} شافوا أدوارهم ومستعدين</p></div>`;
-}
-function clueStage() {
-  const mine = state.currentPlayerId === state.me.id;
-  const p = currentPlayer(state.currentPlayerId);
-  return `<div class="stage"><div class="big-avatar">${avatar(p?.avatar)}</div><h2>${mine ? 'دورك… شو تلميحك؟' : `الدور على ${name(p?.id)}`}</h2><p>${mine ? 'كلمة أو جملة قصيرة بتلمّح للكلمة السرّية. خلّيك ذكي، لا تكشفها!' : 'استنّى التلميح وركّز. في حدا عم يحاول يساير الجو.'}</p><p class="progress-note">التلميح ${state.clues.length + 1} من ${state.players.length} <span class="timer" data-timer></span></p>${mine ? `<form class="clue-form" id="clue-form"><label class="visually-hidden" for="clue-input">تلميحك</label><input id="clue-input" maxlength="100" placeholder="مثلاً: بشوفه كل يوم…" value="${esc(clueDraft)}" required autocomplete="off" dir="auto"><button class="primary" type="submit">أرسل تلميحي ${icon('arrow')}</button></form>` : ''}${isHost() ? '<button class="quiet full" id="skip-turn" data-action="skip" hidden>تجاوز هذا الدور</button>' : ''}${cluesList()}<div class="inline-secret">${secretToggle()}</div></div>`;
+  return `<div class="stage"><h2>كل واحد إله سرّ.</h2><p>شوف دورك لحالك وخبّيه. لما يجهز الكل، بتروحوا للتصويت.</p>${secretBox()}${state.me.ready ? '<p class="progress-note">✓ أنت جاهز. ناطرين الباقيين…</p>' : `<button class="secondary full" id="ready" ${hasSeenRole && !showPrivate ? '' : 'disabled'}>خبّيت دوري، أنا جاهز ${icon('check')}</button>`}<p class="progress-note"><strong>${state.readyCount}</strong> من ${state.players.length} شافوا أدوارهم ومستعدين</p></div>`;
 }
 function secretToggle() { return showPrivate ? secretBox() : '<button class="quiet full" id="reveal-role">نسيت الكلمة؟ شوف دورك بسرّية</button>'; }
-function discussionStage() {
-  return `<div class="stage"><span class="result-symbol" aria-hidden="true">؟</span><h2>طيب… مين عم يمثّل؟</h2><p>راجعوا التلميحات واحكوا مع بعض. مين تلميحه غريب؟ ومين عم يلف ويدور؟</p>${cluesList()}<div class="phase-actions">${isHost() ? `<button class="primary full" data-action="open-vote">جاهزين؟ افتح التصويت ${icon('arrow')}</button>` : '<p class="progress-note">صاحب الغرفة بيفتح التصويت لما تخلصوا النقاش.</p>'}</div><div class="inline-secret">${secretToggle()}</div></div>`;
-}
 function voteStage() {
-  return `<div class="stage"><h2>${state.me.vote ? 'وصل صوتك. خلّينا نشوف…' : 'مين المحتال برأيك؟'}</h2><p>${state.me.vote ? `صوّتّ على ${name(state.me.vote)}. الأصوات تبقى سرّية لحد إعلان النتيجة.` : 'اختار شخصاً واحداً. فكّر منيح، ما فيك تغيّر صوتك بعد التأكيد.'}</p><div class="vote-grid">${state.players.filter(p => p.id !== state.me.id).map(p => `<button class="vote-choice ${((state.me.vote || voteTarget) === p.id) ? 'selected' : ''}" data-vote="${p.id}" aria-pressed="${(state.me.vote || voteTarget) === p.id}" ${state.me.vote ? 'disabled' : ''}>${avatar(p.avatar)}<span dir="auto">${esc(p.name)}</span><span class="select-dot" aria-hidden="true"></span></button>`).join('')}</div>${!state.me.vote ? `<button class="primary full" id="submit-vote" ${voteTarget ? '' : 'disabled'}>تأكيد تصويتي ${icon('check')}</button>` : ''}<p class="progress-note"><strong>${state.voteCount}</strong> من ${state.players.length} صوّتوا <span class="timer" data-timer></span></p>${isHost() ? '<button class="outline full space-top" id="finish-vote" data-action="finish-vote" hidden>إنهاء التصويت بالأصوات الموجودة</button>' : ''}<details class="space-top"><summary>راجع التلميحات</summary>${cluesList()}</details></div>`;
+  return `<div class="stage"><h2>${state.me.vote ? 'وصل صوتك. خلّينا نشوف…' : 'مين المحتال برأيك؟'}</h2><p>${state.me.vote ? `صوّتّ على ${name(state.me.vote)}. الأصوات تبقى سرّية لحد إعلان النتيجة.` : 'احكوا مع بعض، وبعدين اختار مين المحتال. ما فيك تغيّر صوتك بعد التأكيد.'}</p><div class="vote-grid">${state.players.filter(p => p.id !== state.me.id).map(p => `<button class="vote-choice ${((state.me.vote || voteTarget) === p.id) ? 'selected' : ''}" data-vote="${p.id}" aria-pressed="${(state.me.vote || voteTarget) === p.id}" ${state.me.vote ? 'disabled' : ''}>${avatar(p.avatar)}<span dir="auto">${esc(p.name)}</span><span class="select-dot" aria-hidden="true"></span></button>`).join('')}</div>${!state.me.vote ? `<button class="primary full" id="submit-vote" ${voteTarget ? '' : 'disabled'}>تأكيد تصويتي ${icon('check')}</button>` : ''}<p class="progress-note"><strong>${state.voteCount}</strong> من ${state.players.length} صوّتوا <span class="timer" data-timer></span></p>${isHost() ? '<button class="outline full space-top" id="finish-vote" data-action="finish-vote" hidden>إنهاء التصويت بالأصوات الموجودة</button>' : ''}<div class="inline-secret">${secretToggle()}</div></div>`;
 }
 function resultStage() {
   const r = state.result;
   const imposter = currentPlayer(r.imposterId);
-  return `<div class="stage"><span class="result-symbol ${r.caught ? '' : 'escaped'}" aria-hidden="true">${r.caught ? '✳' : '!'}</span><h2>${r.caught ? 'مسكنا المحتال!' : 'المحتال فلّت منكم!'}</h2><p>${r.caught ? 'التلميحات كشفت السرّ. أصحاب الكلمة فازوا بهالجولة.' : r.tie ? 'الأصوات اتعادلت. المحتال فاز بهالجولة!' : 'شكّيتوا بالشخص الغلط. المحتال فاز بهالجولة!'}</p><div class="reveal-result"><span class="eyebrow center">المحتال كان…</span>${avatar(imposter?.avatar)}<h3 dir="auto">${name(r.imposterId)}${state.me.id === r.imposterId ? ' (أنت!)' : ''}</h3><div class="word-result"><span class="muted">والكلمة السرّية</span><b>${esc(r.word[1])}</b><span lang="de" dir="ltr" class="muted">${esc(r.word[0])}</span></div></div><div class="results-list">${state.players.map(p => `<div class="result-row">${avatar(p.avatar)}<strong dir="auto">${esc(p.name)}</strong>${p.id === r.imposterId ? '<span class="suspect-label">المحتال</span>' : ''}<span class="votes">${r.tally[p.id] || 0} أصوات</span></div>`).join('')}</div>${isHost() ? `<button class="primary full" data-action="start">جولة كمان؟ ${icon('arrow')}</button><button class="quiet full space-top" data-action="lobby">العودة لغرفة الانتظار</button>` : '<p class="muted">بانتظار صاحب الغرفة ليبدأ جولة جديدة.</p>'}</div>`;
+  return `<div class="stage"><span class="result-symbol ${r.caught ? '' : 'escaped'}" aria-hidden="true">${r.caught ? '✳' : '!'}</span><h2>${r.caught ? 'مسكنا المحتال!' : 'المحتال فلّت منكم!'}</h2><p>${r.caught ? 'صوّتتوا صح! أصحاب الكلمة فازوا بهالجولة.' : r.tie ? 'الأصوات اتعادلت. المحتال فاز بهالجولة!' : 'شكّيتوا بالشخص الغلط. المحتال فاز بهالجولة!'}</p><div class="reveal-result"><span class="eyebrow center">المحتال كان…</span>${avatar(imposter?.avatar)}<h3 dir="auto">${name(r.imposterId)}${state.me.id === r.imposterId ? ' (أنت!)' : ''}</h3><div class="word-result"><span class="muted">والكلمة السرّية</span><b>${esc(r.word[1])}</b><span lang="de" dir="ltr" class="muted">${esc(r.word[0])}</span></div></div><div class="results-list">${state.players.map(p => `<div class="result-row">${avatar(p.avatar)}<strong dir="auto">${esc(p.name)}</strong>${p.id === r.imposterId ? '<span class="suspect-label">المحتال</span>' : ''}<span class="votes">${r.tally[p.id] || 0} أصوات</span></div>`).join('')}</div><p class="progress-note">جولة جديدة تلقائياً <span class="timer" data-timer></span></p>${state.players.length < 3 || state.players.some(p => !p.online) ? '<p class="muted space-top">بانتظار ٣ لاعبين متصلين على الأقل واتصال بقية المشاركين.</p>' : ''}${isHost() ? '<button class="quiet full space-top" data-action="lobby">إيقاف والعودة لغرفة الانتظار</button>' : ''}</div>`;
 }
 function renderRoom() {
   if (!state) return;
   const focused = document.activeElement?.id;
   const selection = document.activeElement?.selectionStart;
-  const phaseIndex = ['reveal', 'clues', 'discussion', 'vote', 'results'].indexOf(state.phase);
-  const stages = { reveal: revealStage, clues: clueStage, discussion: discussionStage, vote: voteStage, results: resultStage };
-  $('app').innerHTML = `<div class="room-heading"><div><div class="eyebrow">${state.phase === 'lobby' ? 'السهرة بلّشت' : `الجولة ${state.round}`}</div><h1>${phaseLabel()}<span class="brand-dot">.</span></h1><p>${state.phase === 'lobby' ? 'اجمعوا الشلّة… في واحد بينكم رح يصير المحتال.' : 'كل تلميح بيقرّبكم. أو بيضلّلكم.'}</p></div><div class="room-heading-actions"><button class="quiet" id="leave-room">${icon('exit')} مغادرة</button></div></div>${state.notice ? `<div class="notice" role="status">${esc(state.notice)}</div>` : ''}<div class="room-grid"><section class="room-main">${state.phase === 'lobby' ? lobby() : `<div class="panel"><div class="phase-top"><span class="phase-tag">${phaseLabel()}</span><div class="step-track" aria-label="المرحلة ${phaseIndex + 1} من 5">${Array.from({ length: 5 }, (_, i) => `<i class="${i <= phaseIndex ? 'done' : ''}"></i>`).join('')}</div></div>${stages[state.phase]()}</div>`}<p class="form-error" id="room-error" role="alert">${esc(errorText)}</p>${isHost() && !['lobby', 'results'].includes(state.phase) ? '<button id="cancel-round" class="quiet full space-top">إلغاء الجولة والعودة للانتظار</button>' : ''}</section><aside class="room-side">${invitePanel()}${state.phase !== 'lobby' ? rosterPanel() : ''}${rulesPanel()}</aside></div>`;
+  const phaseIndex = ['reveal', 'vote', 'results'].indexOf(state.phase);
+  const stages = { reveal: revealStage, vote: voteStage, results: resultStage };
+  $('app').innerHTML = `<div class="room-heading"><div><div class="eyebrow">${state.phase === 'lobby' ? 'السهرة بلّشت' : `الجولة ${state.round}`}</div><h1>${phaseLabel()}<span class="brand-dot">.</span></h1><p>${state.phase === 'lobby' ? 'اجمعوا الشلّة… في واحد بينكم رح يصير المحتال.' : 'شوف دورك، احكوا مع بعض، وبعدها صوّتوا.'}</p></div><div class="room-heading-actions"><button class="quiet" id="leave-room">${icon('exit')} مغادرة</button></div></div>${state.notice ? `<div class="notice" role="status">${esc(state.notice)}</div>` : ''}<div class="room-grid"><section class="room-main">${state.phase === 'lobby' ? lobby() : `<div class="panel"><div class="phase-top"><span class="phase-tag">${phaseLabel()}</span><div class="step-track" aria-label="المرحلة ${phaseIndex + 1} من 3">${Array.from({ length: 3 }, (_, i) => `<i class="${i <= phaseIndex ? 'done' : ''}"></i>`).join('')}</div></div>${stages[state.phase]()}</div>`}<p class="form-error" id="room-error" role="alert">${esc(errorText)}</p>${isHost() && !['lobby', 'results'].includes(state.phase) ? '<button id="cancel-round" class="quiet full space-top">إلغاء الجولة والعودة للانتظار</button>' : ''}</section><aside class="room-side">${invitePanel()}${state.phase !== 'lobby' ? rosterPanel() : ''}${rulesPanel()}</aside></div>`;
   bindRoom(); updateTimer();
   if (focused && $(focused)) { $(focused).focus({ preventScroll: true }); if (typeof selection === 'number' && $(focused).setSelectionRange) $(focused).setSelectionRange(selection, selection); }
 }
 async function act(action, extra = {}) {
   if (busy || !session) return null;
   busy = true; errorText = '';
-  document.querySelectorAll('button[data-action],#submit-vote,#ready,#reveal-role,#clue-form button').forEach(b => { b.disabled = true; });
+  document.querySelectorAll('button[data-action],#submit-vote,#ready,#reveal-role').forEach(b => { b.disabled = true; });
   try {
     const result = await request(`/api/rooms/${session.code}/action`, { action, ...extra });
     if (action === 'leave') { resetSession(); return result; }
     if (action === 'role') { secret = document.hidden ? null : result; showPrivate = !document.hidden; hasSeenRole = !document.hidden; }
-    if (action === 'clue') clueDraft = '';
     if (action === 'start' || action === 'lobby') { secret = null; showPrivate = false; voteTarget = null; hasSeenRole = false; }
     latestSignature = ''; await poll(); return result;
   } catch (error) {
@@ -314,16 +302,13 @@ function bindRoom() {
   if ($('reveal-role')) $('reveal-role').onclick = () => act('role');
   if ($('hide-role')) $('hide-role').onclick = () => { secret = null; showPrivate = false; renderRoom(); };
   if ($('ready')) $('ready').onclick = () => act('ready');
-  if ($('clue-input')) $('clue-input').oninput = e => { clueDraft = e.target.value; };
-  if ($('clue-form')) $('clue-form').onsubmit = e => { e.preventDefault(); act('clue', { text: $('clue-input').value }); };
   document.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => { voteTarget = b.dataset.vote; renderRoom(); });
   if ($('submit-vote')) $('submit-vote').onclick = () => confirmAction('تثبيت صوتك؟', `تصوّت على ${currentPlayer(voteTarget)?.name || ''}. لا يمكنك تغيير الصوت بعد التأكيد.`, () => act('vote', { target: voteTarget }));
 }
 function updateTimer() {
   if (!state?.deadline) return;
   const remaining = Math.max(0, Math.ceil((state.deadline - (Date.now() + serverOffset)) / 1000));
-  document.querySelectorAll('[data-timer]').forEach(el => { el.textContent = remaining ? `${remaining} ثانية` : 'انتهت المهلة'; });
-  if ($('skip-turn')) $('skip-turn').hidden = remaining > 0;
+  document.querySelectorAll('[data-timer]').forEach(el => { el.textContent = state.phase === 'results' ? (remaining ? `خلال ${remaining} ثوانٍ` : 'بانتظار اتصال اللاعبين…') : (remaining ? `${remaining} ثانية` : 'انتهت المهلة'); });
   if ($('finish-vote')) $('finish-vote').hidden = remaining > 0;
 }
 setInterval(updateTimer, 1000);

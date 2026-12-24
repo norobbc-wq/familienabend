@@ -87,7 +87,7 @@ export function createCloudHandler({ baseUrl, serviceKey, fetcher = fetch }) {
         if (!row) throw new GameError('لم نجد الغرفة. تحقق من الرمز أو أنشئ غرفة جديدة.', 404);
         const game = new Game(new Map([[code, row.state]]));
         const room = game.get(code);
-        const oldHost = room.hostId;
+        const oldHost = room.hostId, oldPhase = room.phase, oldRound = room.round, oldDeadline = room.deadline;
         const presence = await db(`imposter_presence?room_code=eq.${code}&select=player_id,last_seen`);
         for (const p of room.players) {
           const seen = presence.find(x => x.player_id === p.id);
@@ -99,7 +99,7 @@ export function createCloudHandler({ baseUrl, serviceKey, fetcher = fetch }) {
           current = game.auth(code, token).p;
           if (request.method === 'POST') result = game.action(code, token, input);
         }
-        const changes = request.method === 'POST' || room.hostId !== oldHost;
+        const changes = request.method === 'POST' || room.hostId !== oldHost || room.phase !== oldPhase || room.round !== oldRound || room.deadline !== oldDeadline;
         let revision = row.version;
         if (changes) {
           const filter = `imposter_rooms?code=eq.${code}&version=eq.${row.version}`;

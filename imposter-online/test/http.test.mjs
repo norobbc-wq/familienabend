@@ -58,12 +58,7 @@ test('HTTP: three independent sessions complete a round; storage survives restar
     assert.equal(afterRestart.phase, 'reveal'); assert.equal(afterRestart.me.id, beforeRestart.me.id);
     assert.deepEqual((await action(1, 'role')).json, roles[1]);
     for (let i = 0; i < 3; i++) assert.equal((await action(i, 'ready')).status, 200);
-    for (let turn = 0; turn < 3; turn++) {
-      const state = (await call(path, undefined, sessions[0].token)).json;
-      const index = state.players.findIndex(p => p.id === state.currentPlayerId);
-      assert.equal((await action(index, 'clue', { text: 'تلميح عبر الشبكة ' + turn })).status, 200);
-    }
-    assert.equal((await action(0, 'open-vote')).status, 200);
+    assert.equal((await call(path, undefined, sessions[0].token)).json.phase, 'vote');
     const state = (await call(path, undefined, sessions[0].token)).json;
     const imposterIndex = roles.findIndex(r => r.role === 'imposter');
     const imposterId = state.players[imposterIndex].id;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const WORDS = JSON.parse(readFileSync(new URL('./data/words.json', import.meta.url)));
 export const AVATARS = [...Array.from({ length: 12 }, (_, i) => `family-${i}`), ...Array.from({ length: 12 }, (_, i) => `extra-${i}`)];
 const LEGACY_AVATARS = Object.fromEntries(['fox', 'cat', 'bear', 'rabbit', 'panda', 'frog', 'owl', 'tiger', 'koala', 'penguin', 'lion', 'wolf'].map((id, i) => [id, `family-${i}`]));
-const ACTIVE = ['reveal', 'clues', 'discussion', 'vote'];
+const ACTIVE = ['reveal', 'vote'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export class GameError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -20,11 +20,6 @@ function profile(input) {
 }
 function player(input, now) {
   return { ...profile(input), id: randomUUID(), token: randomBytes(32).toString('hex'), lastSeen: now };
-}
-function shuffle(items) {
-  const list = [...items];
-  for (let i = list.length - 1; i > 0; i--) { const j = randomInt(i + 1); [list[i], list[j]] = [list[j], list[i]]; }
-  return list;
 }
 export class Game {
   constructor(rooms = new Map(), now = () => Date.now()) {
@@ -69,17 +64,10 @@ export class Game {
       room.hostId = room.players.find(x => this.now() - x.lastSeen < 20000)?.id ?? p.id;
       room.notice = 'انتقلت إدارة الغرفة إلى لاعب متصل بعد انقطاع صاحب الغرفة.';
     }
+    this.advance(room);
     return { room, p };
   }
-  clearRound(room) {
-    for (const key of ['word', 'imposterId', 'order', 'clues', 'ready', 'votes', 'deadline', 'outcome']) delete room[key];
-  }
-  action(code, token, input) {
-    const { room, p } = this.auth(code, token);
-    const host = () => insist(room.hostId === p.id, 'هذا الإجراء لصاحب الغرفة فقط.', 403);
-    switch (input.action) {
-      case 'start': {
-        host();
+  startRound(room) {
         insist(['lobby', 'results'].includes(room.phase), 'الجولة بدأت بالفعل.', 409);
         insist(room.players.length >= 3, 'نحتاج إلى ثلاثة لاعبين على الأقل.');
         insist(room.players.every(x => this.now() - x.lastSeen < 20000), 'انتظر اتصال جميع اللاعبين، أو أزل غير المتصل من غرفة الانتظار.');
@@ -90,15 +78,38 @@ export class Game {
         room.usedWords.push(index);
         room.word = WORDS[index];
         room.imposterId = room.players[randomInt(room.players.length)].id;
-        room.order = shuffle(room.players.map(x => x.id));
         room.ready = [];
-        room.clues = [];
         room.votes = {};
         room.round++;
         room.phase = 'reveal';
         room.notice = '';
+    room.updatedAt = this.now();
+  }
+  advance(room) {
+    // Existing rooms from the previous flow move directly into voting.
+    if (['clues', 'discussion'].includes(room.phase)) {
+      room.phase = 'vote';
+      room.deadline = this.now() + 60000;
+      delete room.clues; delete room.order;
+      room.updatedAt = this.now();
+    }
+    if (room.phase === 'results' && !room.deadline) {
+      room.deadline = this.now() + 8000;
+      room.updatedAt = this.now();
+    }
+    if (room.phase === 'results' && this.now() >= room.deadline && room.players.length >= 3 && room.players.every(x => this.now() - x.lastSeen < 20000)) this.startRound(room);
+  }
+  clearRound(room) {
+    for (const key of ['word', 'imposterId', 'order', 'clues', 'ready', 'votes', 'deadline', 'outcome']) delete room[key];
+  }
+  action(code, token, input) {
+    const { room, p } = this.auth(code, token);
+    const host = () => insist(room.hostId === p.id, 'هذا الإجراء لصاحب الغرفة فقط.', 403);
+    switch (input.action) {
+      case 'start':
+        host();
+        this.startRound(room);
         break;
-      }
       case 'role': {
         insist(ACTIVE.includes(room.phase), 'لا يوجد دور سري الآن.', 409);
         return { role: p.id === room.imposterId ? 'imposter' : 'civilian', word: p.id === room.imposterId ? null : room.word };
@@ -106,28 +117,7 @@ export class Game {
       case 'ready':
         insist(room.phase === 'reveal', 'انتهت مرحلة كشف الأدوار.', 409);
         if (!room.ready.includes(p.id)) room.ready.push(p.id);
-        if (room.ready.length === room.players.length) { room.phase = 'clues'; room.deadline = this.now() + 45000; }
-        break;
-      case 'clue': {
-        insist(room.phase === 'clues', 'ليست مرحلة التلميحات.', 409);
-        insist(room.order[room.clues.length] === p.id, 'انتظر دورك.', 409);
-        const text = typeof input.text === 'string' ? input.text.replace(/[\p{Cc}\p{Cf}]/gu, '').trim() : '';
-        insist(text.length > 0 && text.length <= 100, 'اكتب تلميحاً من حرف إلى 100 حرف.');
-        room.clues.push({ playerId: p.id, text });
-        this.nextClue(room);
-        break;
-      }
-      case 'skip':
-        host();
-        insist(room.phase === 'clues' && this.now() >= room.deadline, 'يمكن تجاوز الدور بعد انتهاء 45 ثانية.', 409);
-        room.clues.push({ playerId: room.order[room.clues.length], text: '— تم تجاوز الدور —' });
-        this.nextClue(room);
-        break;
-      case 'open-vote':
-        host();
-        insist(room.phase === 'discussion', 'يبدأ التصويت بعد التلميحات.', 409);
-        room.phase = 'vote';
-        room.deadline = this.now() + 60000;
+        if (room.ready.length === room.players.length) { room.phase = 'vote'; room.deadline = this.now() + 60000; }
         break;
       case 'vote':
         insist(room.phase === 'vote', 'التصويت مغلق.', 409);
@@ -171,10 +161,6 @@ export class Game {
     room.updatedAt = this.now();
     return { ok: true };
   }
-  nextClue(room) {
-    if (room.clues.length === room.order.length) { room.phase = 'discussion'; delete room.deadline; }
-    else room.deadline = this.now() + 45000;
-  }
   finish(room) {
     const tally = Object.fromEntries(room.players.map(x => [x.id, 0]));
     for (const target of Object.values(room.votes)) tally[target]++;
@@ -182,7 +168,7 @@ export class Game {
     const leaders = Object.keys(tally).filter(id => tally[id] === highest);
     room.outcome = { tally, caught: leaders.length === 1 && leaders[0] === room.imposterId, tie: leaders.length > 1 };
     room.phase = 'results';
-    delete room.deadline;
+    room.deadline = this.now() + 8000;
   }
   snapshot(room, p) {
     const state = {
@@ -190,7 +176,6 @@ export class Game {
       players: room.players.map(x => ({ id: x.id, name: x.name, avatar: x.avatar, online: this.now() - x.lastSeen < 20000 })),
       me: { id: p.id, ready: room.ready?.includes(p.id) ?? false, vote: room.votes?.[p.id] ?? null },
       readyCount: room.ready?.length ?? 0, voteCount: Object.keys(room.votes ?? {}).length,
-      clues: room.clues ?? [], currentPlayerId: room.phase === 'clues' ? room.order[room.clues.length] : null,
       deadline: room.deadline ?? null, serverNow: this.now(), notice: room.notice,
     };
     if (room.phase === 'results') state.result = { ...room.outcome, word: room.word, imposterId: room.imposterId };

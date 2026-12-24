@@ -92,7 +92,9 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && !operation) {
       const { room, p } = game.auth(code, token);
       // Persist host succession as well as game actions.
-      if (room.hostId !== room.persistedHostId) { room.persistedHostId = room.hostId; save(); }
+      if (room.hostId !== room.persistedHostId || room.phase !== room.persistedPhase || room.round !== room.persistedRound || room.deadline !== room.persistedDeadline) {
+        room.persistedHostId = room.hostId; room.persistedPhase = room.phase; room.persistedRound = room.round; room.persistedDeadline = room.deadline; save();
+      }
       return json(res, 200, game.snapshot(room, p));
     }
     if (req.method === 'POST' && operation === 'action') {

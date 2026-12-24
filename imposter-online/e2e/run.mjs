@@ -97,28 +97,19 @@ try {
     const words = roles.filter(r => !r.includes('المحتال'));
     assert.equal(words[0], words[1]);
     await pages[1].reload();
-    await pages[1].getByRole('heading', { name: /جولة التلميحات/ }).waitFor();
+    await pages[1].getByRole('heading', { name: 'التصويت.' }).waitFor();
     assert.ok((await pages[1].locator('.side-player').filter({ hasText: '(أنت)' }).textContent()).includes(names[1]));
   });
-  await check('All three players submit clues in order through the actual forms', async () => {
-    for (let turn = 0; turn < 3; turn++) {
-      await Promise.all(pages.map(p => p.getByRole('heading', { name: /جولة التلميحات/ }).waitFor()));
-      let active = -1;
-      for (let attempt = 0; attempt < 20 && active < 0; attempt++) {
-        for (let i = 0; i < pages.length; i++) if (await pages[i].locator('#clue-input').count()) active = i;
-        if (active < 0) await new Promise(r => setTimeout(r, 200));
-      }
-      assert.ok(active >= 0, 'One player must have the clue form');
-      await pages[active].locator('#clue-input').fill('تلميح تجريبي ' + (turn + 1));
-      await pages[active].getByRole('button', { name: /أرسل تلميحي/ }).click();
-      for (const p of pages) await p.getByText('تلميح تجريبي ' + (turn + 1), { exact: true }).waitFor();
+  await check('All phones go directly from private roles to voting with no text fields', async () => {
+    for (const p of pages) {
+      await p.getByRole('heading', { name: 'التصويت.', exact: true }).waitFor();
+      assert.equal(await p.locator('.room-main input, #clue-form').count(), 0);
+      assert.equal(await p.getByRole('button', { name: /أرسل تلميحي/ }).count(), 0);
+      await noOverflow(p, 'direct-vote');
     }
-    await pages[0].getByRole('heading', { name: /وقت النقاش/ }).waitFor();
-    await pages[0].screenshot({ path: join(output, '04-discussion-mobile.png'), fullPage: true });
-    await noOverflow(pages[0], 'discussion');
+    await pages[0].screenshot({ path: join(output, '04-voting-mobile.png'), fullPage: true });
   });
   await check('Secret votes, confirmation dialog and final result work on separate phones', async () => {
-    await pages[0].getByRole('button', { name: /جاهزين؟ افتح التصويت/ }).click();
     const imposter = roles.findIndex(r => r.includes('المحتال'));
     const other = (imposter + 1) % 3;
     for (let i = 0; i < pages.length; i++) {
@@ -133,8 +124,7 @@ try {
     await pages[0].screenshot({ path: join(output, '05-results-mobile.png'), fullPage: true });
     for (const p of pages) await noOverflow(p, 'results');
   });
-  await check('Next round clears old role and votes; cancelling returns all phones to lobby', async () => {
-    await pages[0].getByRole('button', { name: /جولة كمان/ }).click();
+  await check('Next round begins automatically and clears old roles and votes; host can stop the cycle', async () => {
     for (const p of pages) {
       await p.getByRole('button', { name: 'اكشف دوري', exact: true }).waitFor();
       assert.equal(await p.locator('.word-ar').count(), 0);

@@ -16,11 +16,7 @@ function setup() {
 function reachVote(s) {
   s.action(0, 'start');
   for (let i = 0; i < 3; i++) s.action(i, 'ready');
-  while (s.room.phase === 'clues') {
-    const index = s.room.players.findIndex(p => p.id === s.room.order[s.room.clues.length]);
-    s.action(index, 'clue', { text: 'تلميح بسيط' });
-  }
-  s.action(0, 'open-vote');
+  assert.equal(s.room.phase, 'vote');
 }
 test('all 24 original portraits are available and legacy choices keep working without duplicate portraits', () => {
   assert.equal(AVATARS.length, 24);
@@ -63,20 +59,14 @@ test('host permissions, unique names/avatars and locked roster are enforced', ()
   assert.throws(() => s.game.join(s.room.code, { name: 'جديد', avatar: 'panda' }), e => e.status === 409);
   assert.throws(() => s.action(0, 'kick', { target: s.room.players[1].id }), GameError);
 });
-test('turns, timeouts, voting secrecy, single vote and correct winner', () => {
+test('readiness opens voting directly; votes stay private and the next round starts automatically', () => {
   const s = setup(); s.action(0, 'start');
   s.action(0, 'ready'); s.action(0, 'ready');
   assert.equal(s.room.ready.length, 1);
-  s.action(1, 'ready'); s.action(2, 'ready');
-  const wrong = s.room.players.findIndex(p => p.id !== s.room.order[0]);
-  assert.throws(() => s.action(wrong, 'clue', { text: 'خطأ' }), GameError);
-  assert.throws(() => s.action(0, 'skip'), GameError);
-  s.advance(45001); s.action(0, 'skip');
-  while (s.room.phase === 'clues') {
-    const i = s.room.players.findIndex(p => p.id === s.room.order[s.room.clues.length]);
-    s.action(i, 'clue', { text: 'تلميح' });
-  }
-  s.action(0, 'open-vote');
+  s.action(1, 'ready'); assert.equal(s.room.phase, 'reveal');
+  s.action(2, 'ready'); assert.equal(s.room.phase, 'vote');
+  assert.throws(() => s.action(0, 'clue', { text: 'unused' }), GameError);
+  assert.equal(s.game.snapshot(s.room, s.room.players[0]).clues, undefined);
   const imposter = s.room.players.find(p => p.id === s.room.imposterId);
   const others = s.room.players.filter(p => p.id !== imposter.id);
   const first = s.room.players.indexOf(others[0]);
@@ -96,7 +86,12 @@ test('turns, timeouts, voting secrecy, single vote and correct winner', () => {
   assert.equal(s.room.outcome.caught, true);
   assert.equal(s.game.snapshot(s.room, others[0]).result.imposterId, imposter.id);
   const lastWord = s.room.word;
-  s.action(0, 'start'); assert.notDeepEqual(s.room.word, lastWord);
+  s.advance(7999); s.game.auth(s.room.code, s.players[0].token);
+  assert.equal(s.room.phase, 'results');
+  s.advance(1); s.game.auth(s.room.code, s.players[0].token);
+  assert.equal(s.room.phase, 'reveal'); assert.equal(s.room.round, 2);
+  assert.deepEqual(s.room.ready, []); assert.deepEqual(s.room.votes, {});
+  assert.notDeepEqual(s.room.word, lastWord);
 });
 test('tie lets imposter win; host cannot end voting early', () => {
   const s = setup(); reachVote(s);
@@ -123,4 +118,23 @@ test('reconnection, persisted rounds, host succession, leave cancellation and ro
   assert.equal(s.room.phase, 'lobby'); assert.equal(s.room.word, undefined);
   assert.equal(s.room.players.length, 2);
   s.advance(86400001); s.game.prune(); assert.equal(s.game.rooms.size, 0);
+});
+
+test('automatic rounds wait for disconnected players and stop when the host returns to the lobby', () => {
+  const s = setup(); reachVote(s);
+  for (let i = 0; i < 3; i++) s.action(i, 'vote', { target: s.room.players[(i + 1) % 3].id });
+  s.advance(21000);
+  s.game.auth(s.room.code, s.players[0].token); assert.equal(s.room.phase, 'results');
+  s.game.auth(s.room.code, s.players[1].token); assert.equal(s.room.phase, 'results');
+  s.game.auth(s.room.code, s.players[2].token); assert.equal(s.room.phase, 'reveal');
+  for (let i = 0; i < 3; i++) s.action(i, 'ready');
+  for (let i = 0; i < 3; i++) s.action(i, 'vote', { target: s.room.players[(i + 1) % 3].id });
+  s.action(0, 'lobby'); s.advance(8001); s.game.auth(s.room.code, s.players[0].token);
+  assert.equal(s.room.phase, 'lobby');
+});
+test('existing rooms in the removed clue phase recover into voting', () => {
+  const s = setup(); s.action(0, 'start');
+  s.room.phase = 'clues'; s.room.clues = []; s.room.order = s.room.players.map(p => p.id);
+  s.game.auth(s.room.code, s.players[0].token);
+  assert.equal(s.room.phase, 'vote'); assert.equal(s.room.order, undefined);
 });

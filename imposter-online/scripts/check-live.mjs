@@ -37,13 +37,8 @@ try {
   assert.deepEqual(words[0], words[1]);
   const ready = await Promise.all(sessions.map((_, i) => action(i, 'ready')));
   for (const r of ready) assert.equal(r.status, 200, JSON.stringify(r.value));
-  for (let turn = 0; turn < 3; turn++) {
-    const state = (await call(roomPath, undefined, sessions[0].token)).value;
-    assert.equal(state.phase, 'clues'); assert.equal(state.word, undefined); assert.equal(state.imposterId, undefined);
-    const player = ids.indexOf(state.currentPlayerId); assert.ok(player >= 0);
-    assert.equal((await action(player, 'clue', { text: 'تلميح فحص ' + (turn + 1) })).status, 200);
-  }
-  assert.equal((await action(0, 'open-vote')).status, 200);
+  const voting = (await call(roomPath, undefined, sessions[0].token)).value;
+  assert.equal(voting.phase, 'vote'); assert.equal(voting.word, undefined); assert.equal(voting.clues, undefined);
   const first = (imposter + 1) % 3;
   assert.equal((await action(first, 'vote', { target: ids[imposter] })).status, 200);
   assert.equal((await action(first, 'vote', { target: ids[imposter] })).status, 409);
@@ -53,10 +48,17 @@ try {
   for (const r of votes.filter(Boolean)) assert.equal(r.status, 200, JSON.stringify(r.value));
   const result = (await call(roomPath, undefined, sessions[0].token)).value;
   assert.equal(result.phase, 'results'); assert.equal(result.result.caught, true); assert.equal(result.result.imposterId, ids[imposter]);
-  assert.equal((await action(0, 'start')).status, 200);
-  const next = (await call(roomPath, undefined, sessions[1].token)).value;
-  assert.equal(next.phase, 'reveal'); assert.equal(next.readyCount, 0); assert.equal(next.voteCount, 0);
-  console.log('PASS deployed API: health, concurrent joins, secret roles, simultaneous readiness, clue order, private simultaneous votes, result and next round.');
+  let next;
+  const until = Date.now() + 16000;
+  while (Date.now() < until) {
+    const snapshots = await Promise.all(sessions.map(s => call(roomPath, undefined, s.token)));
+    next = snapshots[0].value;
+    if (snapshots.every(s => s.value.phase === 'reveal' && s.value.round === result.round + 1)) break;
+    await new Promise(resolve => setTimeout(resolve, 600));
+  }
+  assert.equal(next.phase, 'reveal'); assert.equal(next.round, result.round + 1);
+  assert.equal(next.readyCount, 0); assert.equal(next.voteCount, 0);
+  console.log('PASS deployed API: concurrent sessions, secret roles, direct voting, private simultaneous votes and automatic next round.');
 } finally {
   for (let i = 0; i < sessions.length; i++) await action(i, 'leave').catch(() => {});
 }
