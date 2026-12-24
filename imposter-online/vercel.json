@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "dist",
+  "regions": ["fra1"],
+  "functions": { "api/game.mjs": { "maxDuration": 30 } },
+  "rewrites": [
+    { "source": "/healthz", "destination": "/api/game?path=healthz" },
+    { "source": "/api/rooms", "destination": "/api/game?path=rooms" },
+    { "source": "/api/rooms/:path*", "destination": "/api/game?path=rooms/:path*" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Frame-Options", "value": "DENY" },
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }
+    ] },
+    { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public,max-age=86400" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public,max-age=86400" }] }
+  ]
+}
